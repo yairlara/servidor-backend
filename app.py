@@ -5,6 +5,33 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
+MOTOS_INICIALES = [
+    (
+        "GN Roja de Batalla",
+        "Suzuki",
+        "GN 125F",
+        "125cc",
+        "Moto de uso diario, mantenimiento al día y estilo urbano.",
+        ""
+    ),
+    (
+        "Hyper Naked Negra",
+        "Yamaha",
+        "MT-09",
+        "890cc",
+        "Torque alto, modo de manejo deportivo y suspensión ajustada.",
+        ""
+    ),
+    (
+        "Clásica de Ruta",
+        "Royal Enfield",
+        "Interceptor 650",
+        "648cc",
+        "Bicileindrica paralela ideal para carretera y viajes largos.",
+        ""
+    )
+]
+
 def get_db_connection():
     return mysql.connector.connect(
         host=os.getenv("DB_HOST", "db"),
@@ -21,15 +48,26 @@ def init_db():
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS motos (
                     id INT AUTO_INCREMENT PRIMARY KEY,
-                    modelo VARCHAR(120) NOT NULL,
-                    detalle VARCHAR(200) NOT NULL,
+                    nombre VARCHAR(120) NOT NULL,
+                    marca VARCHAR(80) NOT NULL,
+                    modelo VARCHAR(100) NOT NULL,
+                    cilindraje VARCHAR(50) NOT NULL,
+                    detalle VARCHAR(255) NOT NULL,
+                    foto LONGTEXT,
                     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+            cursor.execute("SELECT COUNT(*) FROM motos")
+            total = cursor.fetchone()[0]
+            if total == 0:
+                cursor.executemany("""
+                    INSERT INTO motos (nombre, marca, modelo, cilindraje, detalle, foto)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                """, MOTOS_INICIALES)
             conn.commit()
             cursor.close()
             conn.close()
-            print("Tabla 'motos' lista.")
+            print("Tabla 'motos' lista y semillas verificadas.")
             return
         except Exception as e:
             print("Esperando a MariaDB...", e)
@@ -39,7 +77,10 @@ def init_db():
 def listar_motos():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT id, modelo, detalle, creado_en FROM motos ORDER BY id DESC")
+    cursor.execute("""
+        SELECT id, nombre, marca, modelo, cilindraje, detalle, foto, creado_en
+        FROM motos ORDER BY id DESC
+    """)
     datos = cursor.fetchall()
     cursor.close()
     conn.close()
@@ -48,18 +89,35 @@ def listar_motos():
 @app.route("/api/motos", methods=["POST"])
 def crear_moto():
     body = request.get_json() or {}
-    modelo = body.get("modelo", "").strip()
-    detalle = body.get("detalle", "").strip()
-    if not modelo or not detalle:
-        return jsonify({"error": "Modelo y detalle son obligatorios"}), 400
+    nombre = str(body.get("nombre", "")).strip()
+    marca = str(body.get("marca", "")).strip()
+    modelo = str(body.get("modelo", "")).strip()
+    cilindraje = str(body.get("cilindraje", "")).strip()
+    detalle = str(body.get("detalle", "Sin observaciones")).strip()
+    foto = str(body.get("foto", "")).strip()
+
+    if not nombre or not marca or not modelo or not cilindraje:
+        return jsonify({"error": "Nombre, marca, modelo y cilindraje son obligatorios"}), 400
+
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("INSERT INTO motos (modelo, detalle) VALUES (%s, %s)", (modelo, detalle))
+    cursor.execute("""
+        INSERT INTO motos (nombre, marca, modelo, cilindraje, detalle, foto)
+        VALUES (%s, %s, %s, %s, %s, %s)
+    """, (nombre, marca, modelo, cilindraje, detalle, foto))
     conn.commit()
     nuevo_id = cursor.lastrowid
     cursor.close()
     conn.close()
-    return jsonify({"id": nuevo_id, "modelo": modelo, "detalle": detalle}), 201
+    return jsonify({
+        "id": nuevo_id,
+        "nombre": nombre,
+        "marca": marca,
+        "modelo": modelo,
+        "cilindraje": cilindraje,
+        "detalle": detalle,
+        "foto": foto
+    }), 201
 
 @app.route("/api/motos/<int:moto_id>", methods=["DELETE"])
 def eliminar_moto(moto_id):
