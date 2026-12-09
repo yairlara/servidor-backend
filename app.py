@@ -7,27 +7,35 @@ app = Flask(__name__)
 
 MOTOS_INICIALES = [
     (
-        "GN Roja de Batalla",
+        "Yamaha MT-09",
+        "Yamaha",
+        "MT-09 SP 2025",
+        "890cc",
+        "Motor tricilíndrico CP3, modos de manejo deportivos, quickshifter bidireccional y suspensión KYB.",
+        ""
+    ),
+    (
+        "Benelli TNT 600i",
+        "Benelli",
+        "TNT 600i ABS",
+        "600cc",
+        "Motor tetracilíndrico en línea, sonido deportivo, horquilla invertida y doble disco delantero.",
+        ""
+    ),
+    (
+        "Ducati Monster",
+        "Ducati",
+        "Monster 937",
+        "937cc",
+        "Motor Testastretta 11°, chasis monocasco ligero, control de tracción y pantalla TFT a color.",
+        ""
+    ),
+    (
+        "Suzuki GN 125F",
         "Suzuki",
         "GN 125F",
         "125cc",
-        "Moto de uso diario, mantenimiento al día y estilo urbano.",
-        ""
-    ),
-    (
-        "Hyper Naked Negra",
-        "Yamaha",
-        "MT-09",
-        "890cc",
-        "Torque alto, modo de manejo deportivo y suspensión ajustada.",
-        ""
-    ),
-    (
-        "Clásica de Ruta",
-        "Royal Enfield",
-        "Interceptor 650",
-        "648cc",
-        "Bicileindrica paralela ideal para carretera y viajes largos.",
+        "Clásica urbana de bajo consumo, tablero con indicador de marcha y mantenimiento económico.",
         ""
     )
 ]
@@ -67,7 +75,7 @@ def init_db():
             conn.commit()
             cursor.close()
             conn.close()
-            print("Tabla 'motos' lista y semillas verificadas.")
+            print("Tabla 'motos' lista y catalogo inicial verificado.")
             return
         except Exception as e:
             print("Esperando a MariaDB...", e)
@@ -109,15 +117,39 @@ def crear_moto():
     nuevo_id = cursor.lastrowid
     cursor.close()
     conn.close()
-    return jsonify({
-        "id": nuevo_id,
-        "nombre": nombre,
-        "marca": marca,
-        "modelo": modelo,
-        "cilindraje": cilindraje,
-        "detalle": detalle,
-        "foto": foto
-    }), 201
+    return jsonify({"id": nuevo_id, "nombre": nombre}), 201
+
+@app.route("/api/motos/<int:moto_id>", methods=["PUT"])
+def actualizar_moto(moto_id):
+    body = request.get_json() or {}
+    nombre = str(body.get("nombre", "")).strip()
+    marca = str(body.get("marca", "")).strip()
+    modelo = str(body.get("modelo", "")).strip()
+    cilindraje = str(body.get("cilindraje", "")).strip()
+    detalle = str(body.get("detalle", "Sin observaciones")).strip()
+    foto = body.get("foto", None)
+
+    if not nombre or not marca or not modelo or not cilindraje:
+        return jsonify({"error": "Nombre, marca, modelo y cilindraje son obligatorios"}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if foto is not None and foto != "":
+        cursor.execute("""
+            UPDATE motos
+            SET nombre=%s, marca=%s, modelo=%s, cilindraje=%s, detalle=%s, foto=%s
+            WHERE id=%s
+        """, (nombre, marca, modelo, cilindraje, detalle, foto, moto_id))
+    else:
+        cursor.execute("""
+            UPDATE motos
+            SET nombre=%s, marca=%s, modelo=%s, cilindraje=%s, detalle=%s
+            WHERE id=%s
+        """, (nombre, marca, modelo, cilindraje, detalle, moto_id))
+    conn.commit()
+    cursor.close()
+    conn.close()
+    return jsonify({"actualizado": moto_id})
 
 @app.route("/api/motos/<int:moto_id>", methods=["DELETE"])
 def eliminar_moto(moto_id):
